@@ -103,3 +103,13 @@ One entry per real decision: what was chosen, what was rejected, and why. Newest
 **Chosen:** until the service runs, the desk works against fixtures built from the hand-read ground truth, behind the same `Api` interface as the real client and typed with the generated types (so `tsc` proves they match the contract). The fixture client stores decisions and derives the current value, but it does not recompute flags.
 **Rejected:** a mock server, or fixtures that also re-run the conflict and arithmetic checks.
 **Why:** working out flags is the service's job. A second copy in the desk would drift from the first. The cost: in fixture mode, a correction does not clear a conflict. Only the real service shows that.
+
+## 24. The database path comes from an environment variable; every test run gets a fresh one
+**Chosen:** the service reads its SQLite path from `HANDSHAKE_DB_PATH`. The default, `service/data/handshake.sqlite3` (git-ignored), is worked out from the code's own location, so it is the same whichever folder the service is started from. The folder, file and tables are created if missing. Every test, including the HTTP and browser boundary tests, starts the service with a new temporary path.
+**Rejected:** a path relative to the working directory, which becomes `service/service/data` when started from inside `service/`; and tests that share one database.
+**Why:** re-uploading the same bytes returns the earlier document with its earlier decisions (14), so a test running against leftover data would see a document that was already reviewed and pass or fail for the wrong reason.
+
+## 25. The database itself refuses to rewrite history
+**Chosen:** SQLite triggers abort any UPDATE or DELETE on `documents`, `facts` and `decisions`, so the original bytes, the extracted values and the decision history can only be added to. A CHECK constraint requires a `correct` decision to have an amount and a reason, and an `accept` to have no amount. `current_value` and `review_status` are not stored; they are read from the latest decision.
+**Rejected:** relying on the application code alone to never issue an UPDATE.
+**Why:** "the extracted value is never changed" and "decisions are append-only" (5) are the audit promises, and they mean little if the document they cite can be swapped or deleted. Foreign keys alone don't protect it: they are off by default in a plain SQLite connection (the `sqlite3` CLI included), where `DELETE FROM documents` would succeed and orphan the facts. Triggers hold regardless, against a bug, a future endpoint, or someone with a SQL prompt. A test tries each forbidden statement through a connection with foreign keys off.
