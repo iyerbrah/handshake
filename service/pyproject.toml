@@ -1,0 +1,48 @@
+[project]
+name = "handshake-service"
+version = "0.1.0"
+description = "Extraction service: reads capital account statements and stores reviewer decisions."
+requires-python = ">=3.12,<3.13"
+# Exact pins: the generated models must come out byte-for-byte the same on any machine.
+dependencies = [
+    "fastapi==0.168.1",
+    "uvicorn==0.38.0",
+    "python-multipart==0.0.35",
+    "pydantic==2.14.4",
+    "pyyaml==6.0.5",
+    "pdfplumber==0.11.7",
+    "openpyxl==3.1.5",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==8.4.2",
+    "httpx==0.29.0",
+    "datamodel-code-generator==0.113.0",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["app"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+# One place for the code generator's options, used by `make gen` and by the staleness test.
+[tool.datamodel-codegen]
+input = "../contract/openapi.yaml"
+input-file-type = "openapi"
+output = "app/contract.py"
+output-model-type = "pydantic_v2.BaseModel"
+target-python-version = "3.12"
+use-annotated = true
+field-constraints = true
+use-standard-collections = true
+use-union-operator = true
+collapse-root-models = true
+disable-timestamp = true
+formatters = []
+custom-file-header = "# GENERATED from contract/openapi.yaml by datamodel-codegen. Do not edit.\n# Regenerate with `make gen`; tests/test_contract_sync.py fails if this file is stale."

@@ -88,3 +88,18 @@ One entry per real decision: what was chosen, what was rejected, and why. Newest
 ## 20. Every error has the same shape
 **Chosen:** all errors, including the framework's own validation errors and unknown paths, return `{code, message}` with a fixed set of codes.
 **Why:** FastAPI's default errors (`{"detail": ...}`) do not match the contract, and a test against the contract caught it. The desk handles one error shape, and shows a plain-English message.
+
+## 21. The service serves the committed contract, not one generated from its code
+**Chosen:** `/openapi.json` returns `contract/openapi.yaml` as JSON. FastAPI's own schema is switched off, and `/health` reports the contract's `info.version`. A 405 (wrong method), which has no code of its own in the contract, is reported as `invalid_request`.
+**Rejected:** FastAPI's auto-generated schema.
+**Why:** that schema describes whatever the code happens to do, so it would agree with the code even when the code is wrong. The contract is the source of truth; the code is checked against it (generated models, a staleness test), never the other way round.
+
+## 22. The desk calls the service only through the contract's typed paths
+**Chosen:** the desk's API client is openapi-fetch, typed by the `paths` that openapi-typescript generates from `contract/openapi.yaml`. `npm test` first regenerates the types and fails if the committed file differs.
+**Rejected:** a hand-written fetch wrapper typed with the generated schemas.
+**Why:** with a hand-written wrapper the URLs, methods and parameters are typed by hand, which is exactly where drift creeps in. Now a wrong path, a missing parameter, or a "correct" decision without an amount fails to compile. TypeScript is pinned to 5.9 because openapi-typescript 7 requires TypeScript 5.
+
+## 23. Desk fixtures use the same interface and never compute flags
+**Chosen:** until the service runs, the desk works against fixtures built from the hand-read ground truth, behind the same `Api` interface as the real client and typed with the generated types (so `tsc` proves they match the contract). The fixture client stores decisions and derives the current value, but it does not recompute flags.
+**Rejected:** a mock server, or fixtures that also re-run the conflict and arithmetic checks.
+**Why:** working out flags is the service's job. A second copy in the desk would drift from the first. The cost: in fixture mode, a correction does not clear a conflict. Only the real service shows that.
