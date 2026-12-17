@@ -7,7 +7,7 @@ export function App() {
   const route = useRoute()
   return (
     <>
-      <header>
+      <header className="topbar">
         <h1>
           <a href={LIST_HREF}>Handshake review desk</a>
         </h1>

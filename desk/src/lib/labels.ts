@@ -1,7 +1,7 @@
 // Client wording for everything the contract names with a code. Each table is
 // a Record over the generated enum, so when the contract adds a metric, basis
 // or flag, tsc fails here until the desk has a label for it.
-import type { Basis, EntityLevel, Fact, FlagCode, Metric } from '../api/types'
+import type { Basis, Fact, FlagCode, Metric } from '../api/types'
 
 export const METRIC_LABELS: Record<Metric, string> = {
   commitment: 'Total commitment',
@@ -17,11 +17,6 @@ export const BASIS_LABELS: Record<Basis, string> = {
   point_in_time: 'balance on date',
 }
 
-export const ENTITY_LABELS: Record<EntityLevel, string> = {
-  partner: "Partner's own figure",
-  fund: 'Whole fund (context only)',
-}
-
 export const FLAG_LABELS: Record<FlagCode, string> = {
   cross_document_conflict: 'Documents disagree',
   arithmetic_mismatch: "Figures don't add up",
@@ -32,8 +27,13 @@ export const FLAG_LABELS: Record<FlagCode, string> = {
   llm_proposed: 'Proposed by AI fallback: needs a person',
 }
 
-/** "Capital contributions (for the period)", "Ending balance (NAV)". Balances need no suffix. */
-export function factLabel(fact: Pick<Fact, 'metric' | 'basis'>): string {
+/**
+ * "Capital contributions (for the period)", "Ending balance (NAV)". Balances
+ * need no suffix. Whole-fund figures say so in their own title, so a card read
+ * on its own can never pass for the partner's figure.
+ */
+export function factLabel(fact: Pick<Fact, 'metric' | 'basis' | 'entity_level'>): string {
   const metric = METRIC_LABELS[fact.metric]
-  return fact.basis === 'point_in_time' ? metric : `${metric} (${BASIS_LABELS[fact.basis]})`
+  const label = fact.basis === 'point_in_time' ? metric : `${metric} (${BASIS_LABELS[fact.basis]})`
+  return fact.entity_level === 'fund' ? `Whole fund: ${label}` : label
 }

@@ -1,12 +1,17 @@
-// Placeholder until slice 3: confirms the route and that the document loads.
 import { api } from '../api'
+import type { DocumentDetail } from '../api/types'
+import { FactCard } from '../components/FactCard'
+import { FlagList } from '../components/FlagList'
+import { formatDate } from '../lib/dates'
+import { attentionText, countOf } from '../lib/describe'
 import { LIST_HREF } from '../lib/route'
+import { sortForReview } from '../lib/sort'
 import { useLoad } from '../lib/useLoad'
 
 export function Review({ documentId }: { documentId: string }) {
   const detail = useLoad(() => api.getDocument(documentId), documentId)
   return (
-    <section className="panel">
+    <>
       <p>
         <a href={LIST_HREF}>← All documents</a>
       </p>
@@ -16,7 +21,58 @@ export function Review({ documentId }: { documentId: string }) {
           {detail.message}
         </p>
       )}
-      {detail.status === 'ready' && <h2>{detail.data.document.filename}</h2>}
-    </section>
+      {detail.status === 'ready' && <ReviewBody detail={detail.data} />}
+    </>
+  )
+}
+
+function ReviewBody({ detail }: { detail: DocumentDetail }) {
+  const { document, findings, facts } = detail
+  // The service sends facts in document order; the desk puts doubtful ones first.
+  const partnerFacts = sortForReview(facts.filter((f) => f.entity_level === 'partner'))
+  const fundFacts = facts.filter((f) => f.entity_level === 'fund')
+
+  return (
+    <>
+      <section className="panel">
+        <h2>{document.filename}</h2>
+        <p className="meta">
+          {document.fund_name ?? 'Fund not found'} · {document.partner_name ?? 'Partner not found'} ·{' '}
+          {document.as_of ? `figures as of ${formatDate(document.as_of)}` : 'as-of date not found'}
+        </p>
+        <p>
+          {countOf(document.fact_count, 'figure')}. {attentionText(document.flagged_count)} {document.reviewed_count}{' '}
+          reviewed.
+        </p>
+      </section>
+
+      {findings.length > 0 && (
+        <section className="panel findings" aria-label="Document findings">
+          <h2>About this document</h2>
+          <FlagList flags={findings} />
+        </section>
+      )}
+
+      <section aria-label="Partner figures">
+        <h2 className="section-title">Partner's figures</h2>
+        {partnerFacts.length === 0 && <p>No partner figures were found in this document.</p>}
+        {partnerFacts.map((fact) => (
+          <FactCard key={fact.id} fact={fact} />
+        ))}
+      </section>
+
+      {fundFacts.length > 0 && (
+        <section aria-label="Fund-wide figures" className="context-only">
+          <h2 className="section-title">Context only: whole-fund figures</h2>
+          <p className="muted">
+            These describe the fund as a whole, not this partner. They are shown so you can see they were recognised
+            and kept apart. They are never the partner's own figures.
+          </p>
+          {fundFacts.map((fact) => (
+            <FactCard key={fact.id} fact={fact} />
+          ))}
+        </section>
+      )}
+    </>
   )
 }

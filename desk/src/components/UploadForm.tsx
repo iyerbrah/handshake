@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { api, type UploadResult } from '../api'
 import { errorMessage } from '../lib/errors'
 import { formatTimestamp } from '../lib/dates'
+import { attentionText, countOf } from '../lib/describe'
 import { documentHref } from '../lib/route'
 
 type Outcome = { kind: 'done'; result: UploadResult } | { kind: 'failed'; message: string }
@@ -68,8 +69,7 @@ function UploadNotice({ outcome }: { outcome: Outcome }) {
   }
   return (
     <p role="status" className="notice ok">
-      Extracted {document.fact_count} figures from {document.filename}.{' '}
-      {document.flagged_count > 0 ? `${document.flagged_count} need attention. ` : 'None are flagged. '}
+      Extracted {countOf(document.fact_count, 'figure')} from {document.filename}. {attentionText(document.flagged_count)}{' '}
       {open}
     </p>
   )

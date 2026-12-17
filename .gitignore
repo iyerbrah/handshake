@@ -25,3 +25,6 @@ service/data/
 
 # OS
 .DS_Store
+
+# Local agent and preview settings
+.claude/
