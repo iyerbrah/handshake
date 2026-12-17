@@ -59,13 +59,33 @@ def install(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def on_validation_error(request: Request, exc: RequestValidationError):
-        parts = []
-        for err in exc.errors()[:3]:
-            where = ".".join(str(p) for p in err.get("loc", ()) if p != "body") or "request"
-            parts.append(f"{where}: {err.get('msg', 'invalid')}")
-        return problem(422, "invalid_request", "The request is not valid. " + "; ".join(parts) + ".")
+        parts = [_plain(err) for err in exc.errors()[:3]]
+        return problem(422, "invalid_request", "The request is not valid: " + "; ".join(parts) + ".")
 
     @app.exception_handler(Exception)
     async def on_unexpected(request: Request, exc: Exception):
         log.exception("Unhandled error on %s %s", request.method, request.url.path)
         return problem(500, "internal_error", "Something went wrong in the service. The error has been logged.")
+
+
+def _plain(err: dict) -> str:
+    """One validation error in words a reviewer can act on."""
+    loc = [str(p) for p in err.get("loc", ()) if p != "body"]
+    field = loc[-1] if loc else "the request"
+    kind = err.get("type", "")
+    ctx = err.get("ctx") or {}
+    if kind == "json_invalid":
+        return "the body is not valid JSON"
+    if kind in ("union_tag_invalid", "union_tag_not_found"):
+        name = str(ctx.get("discriminator", "action")).strip("'")
+        tags = ctx.get("expected_tags")
+        return f"'{name}' must be one of {tags}" if tags else f"'{name}' is required"
+    if kind == "missing":
+        return f"'{field}' is required"
+    if kind == "string_too_short":
+        return f"'{field}' must not be empty"
+    if kind == "extra_forbidden":
+        return f"'{field}' is not an accepted field"
+    if kind == "string_pattern_mismatch" and field.endswith("amount"):
+        return f"'{field}' must be a plain amount such as 3410000 or 217500.5 (no commas, sign or trailing zeros)"
+    return f"'{field}': {err.get('msg', 'invalid')}"

@@ -101,7 +101,9 @@ def connect() -> sqlite3.Connection:
     """Open the database, creating the folder, file and tables if they are missing."""
     path = db_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(path, timeout=5)
+    # One connection per request. FastAPI may open it in one worker thread and use it in
+    # another (same request, never at the same time), so the same-thread guard is off.
+    conn = sqlite3.connect(path, timeout=5, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     conn.executescript(SCHEMA)
