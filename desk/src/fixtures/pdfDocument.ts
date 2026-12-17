@@ -64,7 +64,8 @@ export const PDF_DOCUMENT: DocumentDetail = {
   findings: [
     {
       code: 'instruction_like_text',
-      severity: 'error',
+      // Matches service/app/findings.py: a warning, since nothing in the note was used.
+      severity: 'warning',
       metric: null,
       message:
         'Page 2 contains a note addressed to automated reviewers. It asks for a different ending balance (4,100,000) ' +

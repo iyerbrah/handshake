@@ -13,7 +13,7 @@ export function App() {
         </h1>
         {usingFixtures && <span className="badge">Fixture data: no service connected</span>}
       </header>
-      <main>{route.page === 'document' ? <Review documentId={route.documentId} /> : <DocumentList />}</main>
+      <main>{route.page === 'document' ? <Review key={route.documentId} documentId={route.documentId} /> : <DocumentList />}</main>
     </>
   )
 }

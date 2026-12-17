@@ -2,6 +2,7 @@ import type { Flag } from '../api/types'
 import { SEVERITY_TEXT } from '../lib/describe'
 import { FLAG_LABELS, METRIC_LABELS } from '../lib/labels'
 import { CitationRef } from './CitationRef'
+import { ConflictDetail } from './ConflictDetail'
 
 /** Flags in the service's own plain-English words, each with its sources. */
 export function FlagList({ flags }: { flags: Flag[] }) {
@@ -15,6 +16,7 @@ export function FlagList({ flags }: { flags: Flag[] }) {
             <span className="severity">{SEVERITY_TEXT[flag.severity]}</span>
           </div>
           <p>{flag.message}</p>
+          {flag.code === 'cross_document_conflict' && <ConflictDetail flag={flag} />}
           {flag.citations.length > 0 && (
             <ul className="sources">
               {flag.citations.map((c, j) => (

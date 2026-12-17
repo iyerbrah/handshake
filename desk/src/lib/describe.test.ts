@@ -18,7 +18,7 @@ describe('wording', () => {
     expect(periodText({ basis: 'inception_to_date', period_start: null, as_of: '2026-09-30' })).toBe(
       'Since the fund started, to 30 Sep 2026',
     )
-    expect(periodText({ basis: 'point_in_time', period_start: null, as_of: '2026-09-30' })).toBe('Balance on 30 Sep 2026')
+    expect(periodText({ basis: 'point_in_time', period_start: null, as_of: '2026-09-30' })).toBe('As at 30 Sep 2026')
   })
 
   it('names where a citation points', () => {

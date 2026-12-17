@@ -1,11 +1,14 @@
+import { useState } from 'react'
 import { api } from '../api'
-import type { DocumentDetail } from '../api/types'
+import type { Citation, DocumentDetail } from '../api/types'
 import { FactCard } from '../components/FactCard'
 import { FlagList } from '../components/FlagList'
+import { ReviewContext } from '../components/SourceContext'
+import { SourcePanel } from '../components/SourcePanel'
 import { formatDate } from '../lib/dates'
 import { attentionText, countOf } from '../lib/describe'
 import { LIST_HREF } from '../lib/route'
-import { sortForReview } from '../lib/sort'
+import { sortForReview, worstSeverity } from '../lib/sort'
 import { useLoad } from '../lib/useLoad'
 
 export function Review({ documentId }: { documentId: string }) {
@@ -27,6 +30,21 @@ export function Review({ documentId }: { documentId: string }) {
 }
 
 function ReviewBody({ detail }: { detail: DocumentDetail }) {
+  // The citation whose source is open beside the figures, if any.
+  const [source, setSource] = useState<Citation | null>(null)
+  return (
+    <ReviewContext.Provider value={{ documentId: detail.document.id, openSource: setSource }}>
+      <div className={source ? 'review with-source' : 'review'}>
+        <div>
+          <ReviewFigures detail={detail} />
+        </div>
+        {source && <SourcePanel citation={source} onClose={() => setSource(null)} />}
+      </div>
+    </ReviewContext.Provider>
+  )
+}
+
+function ReviewFigures({ detail }: { detail: DocumentDetail }) {
   const { document, findings, facts } = detail
   // The service sends facts in document order; the desk puts doubtful ones first.
   const partnerFacts = sortForReview(facts.filter((f) => f.entity_level === 'partner'))
@@ -47,7 +65,7 @@ function ReviewBody({ detail }: { detail: DocumentDetail }) {
       </section>
 
       {findings.length > 0 && (
-        <section className="panel findings" aria-label="Document findings">
+        <section className={`panel findings ${worstSeverity({ flags: findings }) ?? ''}`} aria-label="Document findings">
           <h2>About this document</h2>
           <FlagList flags={findings} />
         </section>

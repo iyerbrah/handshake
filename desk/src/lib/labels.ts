@@ -14,7 +14,7 @@ export const METRIC_LABELS: Record<Metric, string> = {
 export const BASIS_LABELS: Record<Basis, string> = {
   period: 'for the period',
   inception_to_date: 'to date',
-  point_in_time: 'balance on date',
+  point_in_time: 'as at the date',
 }
 
 export const FLAG_LABELS: Record<FlagCode, string> = {

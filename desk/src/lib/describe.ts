@@ -22,7 +22,7 @@ export function periodText(fact: Pick<Fact, 'basis' | 'as_of' | 'period_start'>)
     case 'inception_to_date':
       return `Since the fund started, to ${end}`
     case 'point_in_time':
-      return `Balance on ${end}`
+      return `As at ${end}`
   }
 }
 
