@@ -1,0 +1,26 @@
+# Private working notes and personal agent instructions
+notes/
+CLAUDE.local.md
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Node
+node_modules/
+dist/
+playwright-report/
+test-results/
+
+# Runtime data and secrets
+service/data/
+*.sqlite3
+*.db
+.env
+
+# OS
+.DS_Store
