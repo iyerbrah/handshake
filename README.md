@@ -16,6 +16,18 @@ It is built as two pieces that agree through a written contract:
 
 > Run instructions arrive with the code. The target is a single `make dev` to run both pieces, with `make test` for the full test suite.
 
+### Desk
+
+```
+cd desk
+npm ci
+npx playwright install chromium   # once: the browser for the end-to-end test
+npm run dev            # the desk on http://localhost:5173, talking to the service on :8000
+npm run dev:fixtures   # the desk on built-in sample data, no service needed
+npm test               # contract types up to date, then unit tests
+npm run test:e2e       # upload, review, correct, read back through the browser; starts its own service (:8001) and desk (:5174)
+```
+
 ## Layout
 
 ```

@@ -113,7 +113,7 @@ export const XLSX_DOCUMENT: DocumentDetail = {
           message:
             'The capital account statement (Capital_Account_Statement_Q3_2026.pdf, page 1) gives 3,410,000 for the ending ' +
             "balance on 30 Sep 2026. The statement's roll-forward and this sheet's own movement rows both support 3,410,000.",
-          citations: [PDF_NAV],
+          citations: [PDF_NAV, XLSX_NAV], // as the service sends it: the other document first, then this one
           related_fact_ids: [PDF_NAV_ID],
         },
         {
@@ -124,7 +124,8 @@ export const XLSX_DOCUMENT: DocumentDetail = {
             'Opening balance 3,150,000 + paid-in 250,000 + gain 180,000 − fee 37,500 − returned 132,500 = 3,410,000, ' +
             'but the closing balance in D12 is 3,401,000 (9,000 less).',
           citations: [...MOVEMENT, XLSX_NAV],
-          related_fact_ids: [],
+          // As the service sends it: the quarter's other figures in the roll-forward.
+          related_fact_ids: ['fixture-xlsx-contributions-quarter', 'fixture-xlsx-distributions-quarter'],
         },
       ],
     }),

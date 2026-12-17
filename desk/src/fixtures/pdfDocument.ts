@@ -41,10 +41,13 @@ const ROLL_FORWARD_CHECK = {
   text: 'Roll-forward adds up: 3,150,000 + 250,000 + 180,000 − 37,500 − 132,500 = 3,410,000',
   citations: ROLL_FORWARD,
 }
-const fundLevel = (citation: typeof FUND_NAV) => ({
-  text: 'Read from the fund-level summary on page 2. It describes the whole fund, not this partner.',
-  citations: [citation],
-})
+// Matches the service: a fund-level figure has no check, so its confidence is medium.
+const fundLevel = (citation: typeof FUND_NAV) =>
+  confidence(
+    'medium',
+    { text: `Read by rule from a known label ("${citation.line_text}", page 2).`, citations: [citation] },
+    { text: "No check applies to this fund-level figure; it is context, never the partner's own.", citations: [] },
+  )
 
 export const PDF_DOCUMENT: DocumentDetail = {
   document: {
@@ -179,7 +182,7 @@ export const PDF_DOCUMENT: DocumentDetail = {
           message:
             'The investor report (Investor_Report_Q3_2026.xlsx, cell D12) gives 3,401,000 for the ending balance on ' +
             "30 Sep 2026. This statement's roll-forward supports 3,410,000.",
-          citations: [XLSX_NAV],
+          citations: [XLSX_NAV, PDF_NAV], // as the service sends it: the other document first, then this one
           related_fact_ids: [XLSX_NAV_ID],
         },
       ],
@@ -193,7 +196,7 @@ export const PDF_DOCUMENT: DocumentDetail = {
       amount: '250000000',
       as_printed: '250,000,000',
       citation: FUND_COMMITMENTS,
-      confidence: confidence('high', fundLevel(FUND_COMMITMENTS)),
+      confidence: fundLevel(FUND_COMMITMENTS),
     }),
     makeFact({
       id: 'fixture-pdf-fund-called',
@@ -204,7 +207,7 @@ export const PDF_DOCUMENT: DocumentDetail = {
       amount: '162500000',
       as_printed: '162,500,000',
       citation: FUND_CALLED,
-      confidence: confidence('high', fundLevel(FUND_CALLED)),
+      confidence: fundLevel(FUND_CALLED),
     }),
     makeFact({
       id: 'fixture-pdf-fund-nav',
@@ -215,7 +218,7 @@ export const PDF_DOCUMENT: DocumentDetail = {
       amount: '170500000',
       as_printed: '170,500,000',
       citation: FUND_NAV,
-      confidence: confidence('high', fundLevel(FUND_NAV)),
+      confidence: fundLevel(FUND_NAV),
     }),
   ],
 }
