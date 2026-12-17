@@ -10,9 +10,13 @@ import { attentionText, countOf } from '../lib/describe'
 import { LIST_HREF } from '../lib/route'
 import { sortForReview, worstSeverity } from '../lib/sort'
 import { useLoad } from '../lib/useLoad'
+import { useReviewer } from '../lib/reviewer'
 
 export function Review({ documentId }: { documentId: string }) {
-  const detail = useLoad(() => api.getDocument(documentId), documentId)
+  // Bumped after every decision so the document is fetched again from the service.
+  const [version, setVersion] = useState(0)
+  const detail = useLoad(() => api.getDocument(documentId), `${documentId}@${version}`)
+  const refresh = () => setVersion((v) => v + 1)
   return (
     <>
       <p>
@@ -24,19 +28,20 @@ export function Review({ documentId }: { documentId: string }) {
           {detail.message}
         </p>
       )}
-      {detail.status === 'ready' && <ReviewBody detail={detail.data} />}
+      {detail.status === 'ready' && <ReviewBody detail={detail.data} refresh={refresh} />}
     </>
   )
 }
 
-function ReviewBody({ detail }: { detail: DocumentDetail }) {
+function ReviewBody({ detail, refresh }: { detail: DocumentDetail; refresh: () => void }) {
   // The citation whose source is open beside the figures, if any.
   const [source, setSource] = useState<Citation | null>(null)
+  const [reviewer, setReviewer] = useReviewer()
   return (
-    <ReviewContext.Provider value={{ documentId: detail.document.id, openSource: setSource }}>
+    <ReviewContext.Provider value={{ documentId: detail.document.id, openSource: setSource, reviewer, refresh }}>
       <div className={source ? 'review with-source' : 'review'}>
         <div>
-          <ReviewFigures detail={detail} />
+          <ReviewFigures detail={detail} reviewer={reviewer} setReviewer={setReviewer} />
         </div>
         {source && <SourcePanel citation={source} onClose={() => setSource(null)} />}
       </div>
@@ -44,7 +49,15 @@ function ReviewBody({ detail }: { detail: DocumentDetail }) {
   )
 }
 
-function ReviewFigures({ detail }: { detail: DocumentDetail }) {
+function ReviewFigures({
+  detail,
+  reviewer,
+  setReviewer,
+}: {
+  detail: DocumentDetail
+  reviewer: string
+  setReviewer: (name: string) => void
+}) {
   const { document, findings, facts } = detail
   // The service sends facts in document order; the desk puts doubtful ones first.
   const partnerFacts = sortForReview(facts.filter((f) => f.entity_level === 'partner'))
@@ -62,6 +75,8 @@ function ReviewFigures({ detail }: { detail: DocumentDetail }) {
           {countOf(document.fact_count, 'figure')}. {attentionText(document.flagged_count)} {document.reviewed_count}{' '}
           reviewed.
         </p>
+        <label htmlFor="reviewer-name">Your name, recorded on each decision (remembered in this browser)</label>{' '}
+        <input id="reviewer-name" value={reviewer} onChange={(e) => setReviewer(e.target.value)} />
       </section>
 
       {findings.length > 0 && (

@@ -32,14 +32,13 @@ export function UploadForm({ onUploaded }: { onUploaded: () => void }) {
     <section className="panel">
       <h2>Upload a statement</h2>
       <form onSubmit={submit} className="upload">
-        <label>
-          Statement file (PDF or XLSX, up to 10 MB){' '}
-          <input
-            type="file"
-            accept=".pdf,.xlsx,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-          />
-        </label>
+        <label htmlFor="statement-file">Statement file (PDF or XLSX, up to 10 MB)</label>
+        <input
+          id="statement-file"
+          type="file"
+          accept=".pdf,.xlsx,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+        />
         <button type="submit" disabled={!file || busy}>
           {busy ? 'Extracting…' : 'Upload and extract'}
         </button>

@@ -7,7 +7,7 @@ export function CitationRef({ citation }: { citation: Citation }) {
   const { documentId, openSource } = useReview()
   const elsewhere = citation.document_id !== documentId
   return (
-    <button type="button" className="citation" onClick={() => openSource(citation)} title="Show in the source">
+    <button type="button" className="citation" onClick={() => openSource(citation)}>
       <strong>
         {elsewhere && 'Other document, '}
         {citationPlace(citation)}

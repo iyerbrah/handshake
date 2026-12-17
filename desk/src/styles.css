@@ -62,3 +62,10 @@ button.citation:hover { text-decoration: underline; }
 .sheet td.cited-value { background: rgba(255, 235, 59, 0.6); outline: 2px solid #d32f2f; outline-offset: -2px; font-weight: 600; }
 .sheet td.cited-label { background: #e3ecfb; }
 .conflict { margin: 0.4rem 0; padding: 0.4rem 0.6rem; background: #fff; border: 1px dashed #b3261e; border-radius: 4px; }
+.decision { border-top: 1px solid #eee; margin-top: 0.5rem; padding-top: 0.5rem; }
+.decision-buttons { display: flex; gap: 0.5rem; margin: 0.4rem 0; }
+.decision-form { display: flex; flex-direction: column; gap: 0.4rem; background: #f7f7f5; padding: 0.5rem 0.75rem; border-radius: 4px; }
+.decision-form p { margin: 0; }
+.stored { font-size: 0.9rem; margin: 0.25rem 0; }
+.history summary { cursor: pointer; font-size: 0.9rem; }
+.history ol { font-size: 0.9rem; margin: 0.25rem 0; }

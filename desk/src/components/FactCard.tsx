@@ -4,6 +4,7 @@ import { CONFIDENCE_TEXT, periodText, scaleText } from '../lib/describe'
 import { factLabel } from '../lib/labels'
 import { worstSeverity } from '../lib/sort'
 import { CitationRef } from './CitationRef'
+import { DecisionPanel } from './DecisionPanel'
 import { FlagList } from './FlagList'
 
 export function money(value: Value): string {
@@ -61,6 +62,8 @@ export function FactCard({ fact }: { fact: Fact }) {
           ))}
         </ul>
       </details>
+
+      <DecisionPanel fact={fact} />
     </article>
   )
 }
