@@ -28,7 +28,10 @@ function unwrap<T>({ data, error, response }: Result<T>): T {
   if (response.ok && data !== undefined) return data
   const problem: Problem = isProblem(error)
     ? error
-    : { code: 'internal_error', message: `The service answered ${response.status} ${response.statusText}.` }
+    : {
+        code: 'internal_error',
+        message: `The service did not give a usable answer (HTTP ${response.status}). Is the extraction service running?`,
+      }
   throw new ApiError(response.status, problem)
 }
 

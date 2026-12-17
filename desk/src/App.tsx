@@ -1,10 +1,19 @@
 import { usingFixtures } from './api'
+import { DocumentList } from './pages/DocumentList'
+import { Review } from './pages/Review'
+import { LIST_HREF, useRoute } from './lib/route'
 
 export function App() {
+  const route = useRoute()
   return (
-    <main>
-      <h1>Handshake review desk</h1>
-      <p>{usingFixtures ? 'Running on fixtures (no service).' : 'Connected to the extraction service at /api.'}</p>
-    </main>
+    <>
+      <header>
+        <h1>
+          <a href={LIST_HREF}>Handshake review desk</a>
+        </h1>
+        {usingFixtures && <span className="badge">Fixture data: no service connected</span>}
+      </header>
+      <main>{route.page === 'document' ? <Review documentId={route.documentId} /> : <DocumentList />}</main>
+    </>
   )
 }
