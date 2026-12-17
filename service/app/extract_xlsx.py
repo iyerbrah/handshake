@@ -16,7 +16,7 @@ from openpyxl.cell.cell import Cell
 from openpyxl.worksheet.worksheet import Worksheet
 
 from app import findings, registry
-from app.money import is_printed_number, parse_printed
+from app.money import is_printed_number, parse_printed, signed_text
 from app.records import Extraction, NewFact
 from app.text import dates_in, find_currency, find_scale, normalise_label, parse_date, quarter_start, section_for
 
@@ -138,7 +138,7 @@ def extract_xlsx(document_id: str, content: bytes) -> Extraction:
     for key, signed, as_printed, citation in raw_supports:
         # Supporting figures keep their printed sign: the roll-forward adds them as they are.
         out.supports.setdefault(key, {
-            "amount": str(signed * scale), "as_printed": as_printed, "scale": scale, "citation": citation,
+            "amount": signed_text(signed * scale), "as_printed": as_printed, "scale": scale, "citation": citation,
         })
 
     if out.as_of is None:

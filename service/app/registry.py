@@ -59,6 +59,14 @@ FIGURES: list[Figure] = [
     Figure("fund", ("total net asset value",), "nav", "point_in_time"),
 ]
 
+# The history table (PDF page 3): its column headings and what each column holds.
+# It is read only to check other figures, never as facts of its own.
+HISTORY_COLUMNS: dict[str, str] = {
+    "contributions": "contributions",
+    "distributions": "distributions",
+}
+HISTORY_TOTAL_ROW = "cumulative"
+
 _BY_SECTION_LABEL: dict[tuple[str, str], Figure] = {
     (f.section, label): f for f in FIGURES for label in f.labels
 }

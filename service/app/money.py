@@ -45,3 +45,8 @@ def canonical(amount: Decimal) -> str:
     if "." in text:
         text = text.rstrip("0").rstrip(".")
     return text
+
+
+def signed_text(amount: Decimal) -> str:
+    """A signed amount in the same single spelling, for supporting figures: "-37500", "217500"."""
+    return ("-" if amount < 0 else "") + canonical(abs(amount))

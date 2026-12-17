@@ -53,10 +53,15 @@ def find_currency(text: str) -> str | None:
     return m.group() if m else None
 
 
-def find_scale(text: str) -> int:
+def stated_scale(text: str) -> int | None:
+    """1000 for 'in thousands', 1,000,000 for 'in millions', None if the text doesn't say."""
     t = str(text).casefold()
     if "thousand" in t:
         return 1000
     if "million" in t:
         return 1_000_000
-    return 1
+    return None
+
+
+def find_scale(text: str) -> int:
+    return stated_scale(text) or 1
