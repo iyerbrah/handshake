@@ -30,7 +30,7 @@ SUBMISSION.md  the one-page write-up
 ## Status
 
 - [x] Repository base and decision log
-- [ ] Contract
+- [x] Contract (`contract/openapi.yaml`, v0.1.0)
 - [ ] Extraction service
 - [ ] Review desk
 - [ ] Tests that cross the boundary (HTTP and UI)

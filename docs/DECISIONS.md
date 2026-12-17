@@ -13,9 +13,9 @@ One entry per real decision: what was chosen, what was rejected, and why. Newest
 **Why:** the figures must be exactly right and traceable. Code is predictable, free to run, and cannot be talked into anything. The sample PDF contains a planted instruction aimed at automated readers, and that is the risk this design avoids. The fallback is the path to new formats without trusting the model's word.
 
 ## 3. Money is an exact decimal, sent as a string
-**Chosen:** `Decimal` in Python, a decimal string in JSON (for example `"3410000"`).
-**Rejected:** floats, and JSON numbers.
-**Why:** floats cannot represent all decimal amounts exactly, and JavaScript parses JSON numbers as floats. A string arrives exactly as it was sent.
+**Chosen:** `Decimal` in Python, a decimal string in JSON (for example `"3410000"`), in one canonical spelling: no sign, no separators, no leading zeros, no trailing zeros after the point.
+**Rejected:** floats, JSON numbers, and free-form decimal strings.
+**Why:** floats cannot represent all decimal amounts exactly, and JavaScript parses JSON numbers as floats. A string arrives exactly as it was sent. With one spelling per value, `"3410000"` and `"3410000.00"` can never show up as a false conflict. The cost: a negative amount (a capital account below zero) cannot be expressed today, and would be a deliberate contract change.
 
 ## 4. Each fact says what it measures, over what period, and for whom
 **Chosen:** every fact has a metric, a basis (`period`, `inception_to_date` or `point_in_time`) and an entity level (partner or fund).
@@ -45,3 +45,46 @@ One entry per real decision: what was chosen, what was rejected, and why. Newest
 ## 10. Two tests that cross the boundary
 **Chosen:** a fast test over real HTTP (upload, extract, correct, read back), plus one browser test (Playwright) that runs the same flow through the desk.
 **Why:** the HTTP test proves the contract holds. The browser test proves a person can actually do the job.
+
+## 11. Amounts are positive, and the printed text is kept
+**Chosen:** every amount is the size of the metric (a distribution of 132,500 is `"132500"`), and `as_printed` keeps the original text, such as `(132,500)`.
+**Why:** the PDF prints distributions as negative in its roll-forward, while the spreadsheet stores `-132500`. Both mean 132,500 returned to the investor. One convention means comparing documents is just an equality check.
+
+## 12. Confidence is a level with reasons, not a percentage
+**Chosen:** `high`, `medium` or `low`, plus the reasons and the citations behind them (for example "matches the page 3 cumulative total"). High: a known label matched exactly and every check that applies passed. Medium: a known label matched, but a check failed or none could be run. Low: no exact label match, or the value came from the LLM fallback.
+**Rejected:** a number like 0.87.
+**Why:** a percentage looks precise without being calibrated. A reviewer can check a reason, but cannot check 0.87.
+
+## 13. Flags are worked out when facts are read
+**Chosen:** flags are calculated on read from the current values across all documents, not stored at upload.
+**Why:** a conflict only exists once a second document arrives, and it should clear once a reviewer's correction makes the two agree. Stored flags would go stale.
+
+## 14. Uploading the same file twice is harmless
+**Chosen:** an upload with the same bytes (same SHA-256 hash) returns the earlier document with status 200 and creates nothing.
+**Why:** people re-send files. Duplicate facts would show up as false conflicts.
+
+## 15. "Accept" confirms the extracted value; the latest decision wins
+**Chosen:** `accept` means the extracted value is right. `correct` replaces it, and needs a reason. The current value comes from the latest decision.
+**Why:** it is simple to explain, and the full history stays visible.
+
+## 16. The desk gets the source to show, not just a reference
+**Chosen:** endpoints return a rendered PDF page (PNG) and a spreadsheet as a cell grid, so the desk can highlight the exact spot.
+**Why:** "every value links back to its source" should mean one click to see it, not a page number to look up.
+
+## 17. Every citation names its document
+**Chosen:** each citation carries the `document_id` it points into.
+**Why:** a conflict flag on the spreadsheet cites page 1 of the PDF. Without the document, the desk could not open that source, so the most important flag would be the one figure you could not trace.
+
+## 18. The contract itself enforces the accept and correct rules
+**Chosen:** two request shapes. An accept has no amount. A correct must have an amount and a non-empty reason.
+**Rejected:** one shape, with the rules written only as text.
+**Why:** in testing, a "correct" with no amount passed both sides when the rules were only text. Now the desk cannot compile a bad request, and the service rejects one.
+
+## 19. A value is an amount plus a unit
+**Chosen:** `{amount, unit}`, where the unit is a currency code today.
+**Rejected:** a money-only `{amount, currency}`.
+**Why:** the brief asks for "a normalised value and unit". A likely next metric is a percentage (an ownership share, or IRR). With a unit field, adding one widens the contract rather than reshaping it.
+
+## 20. Every error has the same shape
+**Chosen:** all errors, including the framework's own validation errors and unknown paths, return `{code, message}` with a fixed set of codes.
+**Why:** FastAPI's default errors (`{"detail": ...}`) do not match the contract, and a test against the contract caught it. The desk handles one error shape, and shows a plain-English message.

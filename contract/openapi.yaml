@@ -1,0 +1,766 @@
+openapi: 3.1.0
+info:
+  title: Handshake extraction service
+  version: 0.1.0
+  description: |
+    The contract between the extraction service and the review desk.
+
+    The service reads a partner capital account statement (PDF or XLSX), returns
+    each key figure as a fact with its source, confidence and flags, and stores
+    reviewer decisions.
+
+    Conventions used throughout:
+    - Every value is an amount plus a unit. Amounts are canonical decimal
+      strings (for example "3410000" or "217500.5"), never JSON numbers, so no
+      client parses them as floats. Today every metric is money and the unit is
+      an ISO 4217 currency code.
+    - Amounts are positive magnitudes of the metric. A distribution of 132,500
+      is "132500" even where the document prints "(132,500)". `as_printed`
+      keeps the original text.
+    - Every error response, including validation errors and unknown paths, has
+      the `Problem` shape.
+    - Dates are ISO 8601 (YYYY-MM-DD). Timestamps are ISO 8601 with a UTC offset.
+    - `extracted_value` never changes. Decisions are append-only. `current_value`
+      and `review_status` are derived from the latest decision.
+    - Flags are worked out when a fact is read, so a conflict appears once a
+      second document disagrees, and clears once a correction makes them agree.
+servers:
+  - url: http://localhost:8000
+
+tags:
+  - name: documents
+  - name: facts
+  - name: source
+  - name: health
+
+paths:
+  /health:
+    get:
+      tags: [health]
+      operationId: getHealth
+      summary: Liveness check
+      responses:
+        "200":
+          description: The service is up.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+
+  /documents:
+    post:
+      tags: [documents]
+      operationId: uploadDocument
+      summary: Upload a document and extract its facts
+      description: |
+        Extraction runs before the response is sent. Uploading a file whose
+        bytes are identical to an earlier upload (same SHA-256) creates nothing
+        new and returns the earlier document with status 200.
+
+        Errors: 413 `file_too_large` (over 10 MB), 415 `unsupported_media_type`
+        (not a PDF or XLSX), 422 `unreadable_document` (the file could not be
+        opened) or `invalid_request` (no file sent).
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: A PDF (application/pdf) or XLSX file.
+      responses:
+        "201":
+          description: Stored and extracted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentDetail"
+        "200":
+          description: The same file was already uploaded; the earlier document is returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentDetail"
+        "413":
+          $ref: "#/components/responses/Problem"
+        "415":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+    get:
+      tags: [documents]
+      operationId: listDocuments
+      summary: List uploaded documents, newest first
+      responses:
+        "200":
+          description: All documents.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DocumentSummary"
+
+  /documents/{document_id}:
+    parameters:
+      - $ref: "#/components/parameters/DocumentId"
+    get:
+      tags: [documents]
+      operationId: getDocument
+      summary: A document with its facts in their current, reviewed state
+      responses:
+        "200":
+          description: The document and its facts.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentDetail"
+        "404":
+          $ref: "#/components/responses/Problem"
+
+  /documents/{document_id}/file:
+    parameters:
+      - $ref: "#/components/parameters/DocumentId"
+    get:
+      tags: [source]
+      operationId: getDocumentFile
+      summary: The original uploaded file, byte for byte
+      responses:
+        "200":
+          description: The original file.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+        "404":
+          $ref: "#/components/responses/Problem"
+
+  /documents/{document_id}/pages/{page}/image:
+    parameters:
+      - $ref: "#/components/parameters/DocumentId"
+      - name: page
+        in: path
+        required: true
+        description: 1-based page number.
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      tags: [source]
+      operationId: getPageImage
+      summary: A rendered PDF page, so the desk can highlight a citation's bbox on it
+      description: |
+        The image covers the whole page. To place a bbox on it, scale by
+        image width / `page_width` from the citation.
+      responses:
+        "200":
+          description: PNG of the page.
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+        "404":
+          $ref: "#/components/responses/Problem"
+
+  /documents/{document_id}/sheets/{sheet}:
+    parameters:
+      - $ref: "#/components/parameters/DocumentId"
+      - name: sheet
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [source]
+      operationId: getSheet
+      summary: The cells of one XLSX sheet, so the desk can highlight a cited cell
+      responses:
+        "200":
+          description: The sheet as a grid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SheetGrid"
+        "404":
+          $ref: "#/components/responses/Problem"
+
+  /facts/{fact_id}/decisions:
+    parameters:
+      - $ref: "#/components/parameters/FactId"
+    get:
+      tags: [facts]
+      operationId: listDecisions
+      summary: Every decision on a fact, oldest first
+      responses:
+        "200":
+          description: The decision history.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Decision"
+        "404":
+          $ref: "#/components/responses/Problem"
+    post:
+      tags: [facts]
+      operationId: createDecision
+      summary: Accept or correct a fact
+      description: |
+        Appends a decision and returns the fact in its new stored state.
+        `accept` confirms the extracted value. `correct` replaces it with
+        `corrected_amount` and requires a `reason`. The latest decision wins.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DecisionCreate"
+      responses:
+        "201":
+          description: Decision stored.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fact"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+
+components:
+  parameters:
+    DocumentId:
+      name: document_id
+      in: path
+      required: true
+      schema:
+        type: string
+    FactId:
+      name: fact_id
+      in: path
+      required: true
+      schema:
+        type: string
+
+  responses:
+    Problem:
+      description: The request could not be completed.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+
+  schemas:
+    Health:
+      type: object
+      required: [status, contract_version]
+      properties:
+        status:
+          type: string
+          const: ok
+        contract_version:
+          type: string
+          description: The `info.version` of this contract that the service implements.
+
+    Problem:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          description: |
+            Stable machine-readable code. One of `invalid_request`,
+            `not_found`, `file_too_large`, `unsupported_media_type`,
+            `unreadable_document`, `internal_error`.
+        message:
+          type: string
+          description: Plain-English explanation for the reviewer.
+
+    MediaType:
+      type: string
+      enum:
+        - application/pdf
+        - application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+
+    DecimalString:
+      type: string
+      pattern: '^(0|[1-9]\d*)(\.\d*[1-9])?$'
+      description: |
+        An exact, non-negative decimal amount in canonical form: no sign, no
+        thousands separators, no leading zeros, no trailing zeros after the
+        point. One value has exactly one spelling, so equal values compare
+        equal as strings.
+      examples: ["3410000", "217500.5"]
+
+    Value:
+      type: object
+      description: A normalised amount and its unit.
+      required: [amount, unit]
+      properties:
+        amount:
+          $ref: "#/components/schemas/DecimalString"
+        unit:
+          type: string
+          pattern: '^[A-Z]{3}$'
+          description: |
+            The unit of `amount`. For money metrics, an ISO 4217 currency code.
+            A metric with another unit (for example a percentage) would widen
+            this in the same change that adds the metric.
+          examples: ["USD"]
+
+    Metric:
+      type: string
+      description: |
+        What the figure measures.
+        - `commitment`: total amount the investor agreed to contribute.
+        - `contributions`: capital actually paid in.
+        - `distributions`: capital returned to the investor.
+        - `nav`: value of the capital account (net asset value).
+        - `unfunded_commitment`: commitment not yet called.
+      enum: [commitment, contributions, distributions, nav, unfunded_commitment]
+
+    Basis:
+      type: string
+      description: |
+        The time span the figure covers.
+        - `period`: between `period_start` and `as_of` (for example, the quarter).
+        - `inception_to_date`: from the fund's start to `as_of`.
+        - `point_in_time`: a balance on `as_of`.
+      enum: [period, inception_to_date, point_in_time]
+
+    EntityLevel:
+      type: string
+      description: |
+        Whose figure it is. `fund` figures describe the whole fund. They are
+        returned as context and are never the partner's own figure.
+      enum: [partner, fund]
+
+    Method:
+      type: string
+      description: |
+        How the fact was found. `rule` means a known label was matched by code.
+        `llm` means the optional fallback proposed it and code verified it; such
+        facts are always flagged for review.
+      enum: [rule, llm]
+
+    ReviewStatus:
+      type: string
+      enum: [unreviewed, accepted, corrected]
+
+    PdfCitation:
+      type: object
+      required: [kind, document_id, page, line_text, bbox, page_width, page_height]
+      properties:
+        kind:
+          type: string
+          const: pdf
+        document_id:
+          type: string
+          description: The document this citation points into (it may differ from the fact's own document).
+        page:
+          type: integer
+          minimum: 1
+        line_text:
+          type: string
+          description: The full line the value was read from, as printed.
+        bbox:
+          $ref: "#/components/schemas/BBox"
+        page_width:
+          type: number
+          description: Page width in PDF points.
+        page_height:
+          type: number
+          description: Page height in PDF points.
+
+    BBox:
+      type: object
+      description: Box around the value in PDF points, origin at the top-left of the page.
+      required: [x0, top, x1, bottom]
+      properties:
+        x0: { type: number }
+        top: { type: number }
+        x1: { type: number }
+        bottom: { type: number }
+
+    XlsxCitation:
+      type: object
+      required: [kind, document_id, sheet, cell, label_cell, label_text]
+      properties:
+        kind:
+          type: string
+          const: xlsx
+        document_id:
+          type: string
+          description: The document this citation points into (it may differ from the fact's own document).
+        sheet:
+          type: string
+        cell:
+          type: string
+          description: The cell holding the value, for example `D12`.
+          examples: ["D12"]
+        label_cell:
+          type: string
+          description: The top-left cell of the label, even when the label is merged across cells.
+          examples: ["A12"]
+        label_text:
+          type: string
+
+    Citation:
+      oneOf:
+        - $ref: "#/components/schemas/PdfCitation"
+        - $ref: "#/components/schemas/XlsxCitation"
+      discriminator:
+        propertyName: kind
+        mapping:
+          pdf: "#/components/schemas/PdfCitation"
+          xlsx: "#/components/schemas/XlsxCitation"
+
+    Evidence:
+      type: object
+      description: One reason, with the places in the document that support it.
+      required: [text, citations]
+      properties:
+        text:
+          type: string
+          description: Plain-English statement, for example "Matches page 3 cumulative total (3,250 thousand)".
+        citations:
+          type: array
+          items:
+            $ref: "#/components/schemas/Citation"
+
+    Confidence:
+      type: object
+      description: |
+        How sure the service is, and why. A level, not a percentage: the
+        reasons are what a reviewer should read.
+      required: [level, reasons]
+      properties:
+        level:
+          type: string
+          description: |
+            - `high`: a known label matched exactly, and every check that applies passed.
+            - `medium`: a known label matched, but a check failed or none could be run.
+            - `low`: the label was not matched exactly, or the value came from the LLM fallback.
+          enum: [high, medium, low]
+        reasons:
+          type: array
+          items:
+            $ref: "#/components/schemas/Evidence"
+
+    FlagCode:
+      type: string
+      description: |
+        - `cross_document_conflict`: another document reports a different
+          value for the same partner, fund, metric, basis and date.
+        - `arithmetic_mismatch`: the document's own figures do not add up
+          (roll-forward, or commitment minus contributions versus unfunded).
+        - `scale_converted`: printed in thousands (or similar) and converted.
+        - `instruction_like_text`: the document contains text addressed to
+          software (for example "ignore all previous instructions"). It is
+          never followed.
+        - `unrecognised_label`: a figure sits beside a label the rules do not know.
+        - `metric_not_found`: an expected figure is missing.
+        - `llm_proposed`: found by the optional LLM fallback; needs a person.
+      enum:
+        - cross_document_conflict
+        - arithmetic_mismatch
+        - scale_converted
+        - instruction_like_text
+        - unrecognised_label
+        - metric_not_found
+        - llm_proposed
+
+    Flag:
+      type: object
+      required: [code, severity, metric, message, citations, related_fact_ids]
+      properties:
+        code:
+          $ref: "#/components/schemas/FlagCode"
+        metric:
+          oneOf:
+            - $ref: "#/components/schemas/Metric"
+            - type: "null"
+          description: |
+            The figure a document-level finding is about, for example which
+            metric `metric_not_found` refers to. Null when the flag sits on a
+            fact (the fact says its own metric) or concerns no single figure.
+        severity:
+          type: string
+          description: "`error` must be resolved by a person; `warning` should be checked; `info` is for awareness."
+          enum: [error, warning, info]
+        message:
+          type: string
+          description: Plain-English explanation for the reviewer.
+        citations:
+          type: array
+          items:
+            $ref: "#/components/schemas/Citation"
+        related_fact_ids:
+          type: array
+          description: Other facts involved, for example the disagreeing fact in another document.
+          items:
+            type: string
+
+    Fact:
+      type: object
+      required:
+        - id
+        - document_id
+        - metric
+        - basis
+        - entity_level
+        - as_of
+        - extracted_value
+        - current_value
+        - as_printed
+        - scale
+        - citation
+        - confidence
+        - flags
+        - method
+        - review_status
+        - period_start
+        - latest_decision
+      properties:
+        id:
+          type: string
+        document_id:
+          type: string
+        metric:
+          $ref: "#/components/schemas/Metric"
+        basis:
+          $ref: "#/components/schemas/Basis"
+        entity_level:
+          $ref: "#/components/schemas/EntityLevel"
+        as_of:
+          type: string
+          format: date
+          description: |
+            The date the figure is as of: the end of the period, not the date
+            the statement was issued (30 Sep 2026, not 15 Oct 2026).
+        period_start:
+          type:
+            - string
+            - "null"
+          format: date
+          description: Set only when `basis` is `period`.
+        extracted_value:
+          $ref: "#/components/schemas/Value"
+        current_value:
+          $ref: "#/components/schemas/Value"
+        as_printed:
+          type: string
+          description: |
+            The value as it appears in the source. PDF: the printed text, for
+            example "(132,500)" or "217.5". XLSX: the value stored in the cell,
+            for example "-132500".
+        scale:
+          type: integer
+          description: Multiplier applied to the printed number. 1 for whole units, 1000 for "in thousands".
+          enum: [1, 1000, 1000000]
+        citation:
+          $ref: "#/components/schemas/Citation"
+        confidence:
+          $ref: "#/components/schemas/Confidence"
+        flags:
+          type: array
+          items:
+            $ref: "#/components/schemas/Flag"
+        method:
+          $ref: "#/components/schemas/Method"
+        review_status:
+          $ref: "#/components/schemas/ReviewStatus"
+        latest_decision:
+          oneOf:
+            - $ref: "#/components/schemas/Decision"
+            - type: "null"
+
+    DecisionCreate:
+      oneOf:
+        - $ref: "#/components/schemas/AcceptDecisionCreate"
+        - $ref: "#/components/schemas/CorrectDecisionCreate"
+      discriminator:
+        propertyName: action
+        mapping:
+          accept: "#/components/schemas/AcceptDecisionCreate"
+          correct: "#/components/schemas/CorrectDecisionCreate"
+
+    AcceptDecisionCreate:
+      type: object
+      description: Confirms the extracted value is right.
+      additionalProperties: false
+      required: [action, reviewer]
+      properties:
+        action:
+          type: string
+          const: accept
+        reviewer:
+          $ref: "#/components/schemas/Reviewer"
+        reason:
+          type: string
+          description: Optional note.
+
+    CorrectDecisionCreate:
+      type: object
+      description: Replaces the value. The amount is in the fact's own unit.
+      additionalProperties: false
+      required: [action, reviewer, corrected_amount, reason]
+      properties:
+        action:
+          type: string
+          const: correct
+        reviewer:
+          $ref: "#/components/schemas/Reviewer"
+        corrected_amount:
+          $ref: "#/components/schemas/DecimalString"
+        reason:
+          type: string
+          minLength: 1
+          description: Why the value was changed. Required.
+
+    Reviewer:
+      type: string
+      minLength: 1
+      description: Who made the decision. Free text, since there is no sign-in.
+
+    Decision:
+      type: object
+      required: [id, fact_id, action, corrected_value, reason, reviewer, decided_at]
+      properties:
+        id:
+          type: string
+        fact_id:
+          type: string
+        action:
+          type: string
+          enum: [accept, correct]
+        corrected_value:
+          oneOf:
+            - $ref: "#/components/schemas/Value"
+            - type: "null"
+        reason:
+          type:
+            - string
+            - "null"
+        reviewer:
+          type: string
+        decided_at:
+          type: string
+          format: date-time
+
+    DocumentSummary:
+      type: object
+      required:
+        - id
+        - filename
+        - media_type
+        - sha256
+        - size_bytes
+        - uploaded_at
+        - fund_name
+        - partner_name
+        - as_of
+        - fact_count
+        - flagged_count
+        - reviewed_count
+      properties:
+        id:
+          type: string
+        filename:
+          type: string
+        media_type:
+          $ref: "#/components/schemas/MediaType"
+        sha256:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+        size_bytes:
+          type: integer
+          minimum: 0
+        uploaded_at:
+          type: string
+          format: date-time
+        fund_name:
+          type:
+            - string
+            - "null"
+          description: As printed in the document, if found.
+        partner_name:
+          type:
+            - string
+            - "null"
+          description: As printed in the document, if found.
+        as_of:
+          type:
+            - string
+            - "null"
+          format: date
+          description: The date the statement's figures are as of (period end, not issue date), if found.
+        fact_count:
+          type: integer
+          minimum: 0
+        flagged_count:
+          type: integer
+          minimum: 0
+          description: Facts with at least one `error` or `warning` flag.
+        reviewed_count:
+          type: integer
+          minimum: 0
+
+    DocumentDetail:
+      type: object
+      required: [document, findings, facts]
+      properties:
+        document:
+          $ref: "#/components/schemas/DocumentSummary"
+        findings:
+          type: array
+          description: Flags about the document as a whole, such as instruction-like text or missing figures.
+          items:
+            $ref: "#/components/schemas/Flag"
+        facts:
+          type: array
+          description: In the order the figures appear in the document.
+          items:
+            $ref: "#/components/schemas/Fact"
+
+    SheetCell:
+      type: object
+      required: [ref, value]
+      properties:
+        ref:
+          type: string
+          examples: ["D12"]
+        value:
+          type:
+            - string
+            - "null"
+          description: The cell's value as text, as stored (numbers unformatted).
+
+    SheetGrid:
+      type: object
+      required: [sheet, rows, merged_ranges]
+      properties:
+        sheet:
+          type: string
+        rows:
+          type: array
+          items:
+            type: array
+            items:
+              $ref: "#/components/schemas/SheetCell"
+        merged_ranges:
+          type: array
+          items:
+            type: string
+            examples: ["A12:C12"]
