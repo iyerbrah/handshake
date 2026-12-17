@@ -89,6 +89,23 @@ META: dict[str, str] = {
     "amounts in": "currency",
 }
 
+# Plain-English names used in messages to the reviewer.
+NAMES: dict[tuple[str, str], str] = {
+    ("commitment", "point_in_time"): "Commitment",
+    ("contributions", "inception_to_date"): "Contributions to date",
+    ("contributions", "period"): "Contributions for the period",
+    ("distributions", "inception_to_date"): "Distributions to date",
+    ("distributions", "period"): "Distributions for the period",
+    ("unfunded_commitment", "point_in_time"): "Unfunded commitment",
+    ("nav", "point_in_time"): "Ending balance (NAV)",
+}
+
+
+def figure_name(metric: str, basis: str, entity_level: str = "partner") -> str:
+    name = NAMES.get((metric, basis), f"{metric} ({basis})")
+    return name if entity_level == "partner" else f"Fund-level {name[0].lower()}{name[1:]}"
+
+
 # The partner figures every statement should have. A missing one is a finding.
 EXPECTED_PARTNER_FIGURES: list[tuple[str, str]] = [
     ("commitment", "point_in_time"),

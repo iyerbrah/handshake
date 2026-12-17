@@ -186,7 +186,12 @@ def extract_pdf(document_id: str, content: bytes) -> Extraction:
         out.supports["history"] = history
 
     if out.as_of is None:
-        return out  # no date, no facts: a figure without its date cannot be compared or trusted
+        # No date, no facts: a figure without its date cannot be compared or trusted.
+        # But it was found, so say so, and where, rather than reporting it as missing.
+        for fig, section, _signed, _printed, citation, *_ in raw_facts:
+            name = registry.figure_name(fig.metric, fig.basis, registry.SECTION_ENTITY[section])
+            out.findings.append(findings.undated_figure(fig.metric, name, f"on page {citation['page']}", citation))
+        return out
 
     for fig, section, signed, as_printed, citation, scale in raw_facts:
         s = scale or doc_scale

@@ -30,3 +30,29 @@ def unrecognised_label(label: str, as_printed: str, citation: dict) -> dict:
         "citations": [citation],
         "related_fact_ids": [],
     }
+
+
+def undated_figure(metric: str, name: str, where: str, citation: dict) -> dict:
+    """A figure was found at a known label but could not be dated, so it was not extracted."""
+    return {
+        "code": "metric_not_found",
+        "metric": metric,
+        "severity": "warning",
+        "message": (
+            f"{name} was found {where} but not extracted, because the statement's "
+            "reporting date could not be found."
+        ),
+        "citations": [citation],
+        "related_fact_ids": [],
+    }
+
+
+def not_found(metric: str, name: str) -> dict:
+    return {
+        "code": "metric_not_found",
+        "metric": metric,
+        "severity": "warning",
+        "message": f"{name} was not found in this document.",
+        "citations": [],
+        "related_fact_ids": [],
+    }

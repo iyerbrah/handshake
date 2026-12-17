@@ -50,3 +50,9 @@ def canonical(amount: Decimal) -> str:
 def signed_text(amount: Decimal) -> str:
     """A signed amount in the same single spelling, for supporting figures: "-37500", "217500"."""
     return ("-" if amount < 0 else "") + canonical(abs(amount))
+
+
+def display(amount: Decimal) -> str:
+    """For messages: 3410000 -> "3,410,000"; -37500 -> "(37,500)"."""
+    text = f"{Decimal(canonical(abs(amount))):,f}"
+    return f"({text})" if amount < 0 else text
