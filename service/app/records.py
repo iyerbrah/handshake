@@ -27,6 +27,18 @@ class NewFact:
 
 
 @dataclass
+class Extraction:
+    """What an extractor returns for one file."""
+
+    fund_name: str | None = None
+    partner_name: str | None = None
+    as_of: date | None = None
+    facts: list[NewFact] = field(default_factory=list)
+    findings: list[dict] = field(default_factory=list)
+    supports: dict = field(default_factory=dict)
+
+
+@dataclass
 class NewDocument:
     id: str
     sha256: str
