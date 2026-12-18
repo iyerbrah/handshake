@@ -3,22 +3,33 @@
 import re
 from decimal import Decimal
 
-# "5,000,000", "217.5", "(132,500)", "-37500". Thousands separators must be in the right places.
+# "5,000,000", "217.5", "1,000,000.00". Thousands separators must be in the right places.
 _NUMBER = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?")
+
+# One optional leading symbol. It never sets the unit: "$" could be USD, CAD or AUD.
+_SYMBOLS = "$€£"
+
+
+def _drop_symbol(t: str) -> tuple[str, bool]:
+    if t and t[0] in _SYMBOLS:
+        return t[1:], True
+    return t, False
 
 
 def parse_printed(text: str) -> Decimal:
     """A number as printed in a document, with its sign. Parentheses mean negative.
+    "$1,000,000.00", "($15,000.00)" and "$(15,000.00)" are read; one symbol at most.
 
     Raises ValueError if the text is not a plain number.
     """
-    t = text.strip()
+    t, outer = _drop_symbol(text.strip())
     negative = False
     if t.startswith("(") and t.endswith(")"):
         negative, t = True, t[1:-1].strip()
     elif t.startswith("-"):
         negative, t = True, t[1:]
-    if not _NUMBER.fullmatch(t):
+    t, inner = _drop_symbol(t)
+    if (outer and inner) or not _NUMBER.fullmatch(t):
         raise ValueError(f"not a number: {text!r}")
     value = Decimal(t.replace(",", ""))
     return -value if negative else value

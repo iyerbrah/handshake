@@ -36,6 +36,8 @@ class Extraction:
     facts: list[NewFact] = field(default_factory=list)
     findings: list[dict] = field(default_factory=list)
     supports: dict = field(default_factory=dict)
+    # How many known section headings were found. 0 means the layout was not recognised.
+    sections_found: int = 0
 
 
 @dataclass

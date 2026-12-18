@@ -92,6 +92,7 @@ def extract_xlsx(document_id: str, content: bytes) -> Extraction:
             heading = section_for(row.label, registry.SECTIONS)
             if heading:
                 section = heading
+                out.sections_found += 1
                 if heading == "movement":
                     movement_heading = row.label
                 continue

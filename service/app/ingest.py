@@ -5,11 +5,11 @@ import sqlite3
 import zipfile
 from io import BytesIO
 
-from app import store
+from app import findings, registry, store
 from app.errors import ApiError
 from app.extract_pdf import extract_pdf
 from app.extract_xlsx import extract_xlsx
-from app.records import NewDocument
+from app.records import Extraction, NewDocument
 
 MAX_BYTES = 10 * 1024 * 1024
 PDF = "application/pdf"
@@ -51,8 +51,24 @@ def ingest(conn: sqlite3.Connection, filename: str, content: bytes) -> tuple[str
                        f"The file looks like a {'PDF' if media_type == PDF else 'spreadsheet'} "
                        "but could not be opened.") from exc
 
+    result.findings += _unread_layout(result)
     return store.insert_document(conn, NewDocument(
         id=doc_id, sha256=sha256, filename=filename or "upload", media_type=media_type, content=content,
         fund_name=result.fund_name, partner_name=result.partner_name, as_of=result.as_of,
         facts=result.facts, findings=result.findings, supports=result.supports,
     ))
+
+
+def _unread_layout(result: Extraction) -> list[dict]:
+    """When no known section was found, a missing figure was not looked for, so it must not be
+    reported as "not found". Stored at upload: it depends only on the text (DECISIONS 34).
+    The read side skips any metric that already has a stored metric_not_found."""
+    if result.sections_found:
+        return []
+    have = {(f.metric, f.basis) for f in result.facts if f.entity_level == "partner"}
+    already = {f["metric"] for f in result.findings if f["code"] == "metric_not_found"}
+    return [
+        findings.layout_not_recognised(metric, registry.figure_name(metric, basis))
+        for metric, basis in registry.EXPECTED_PARTNER_FIGURES
+        if (metric, basis) not in have and metric not in already
+    ]

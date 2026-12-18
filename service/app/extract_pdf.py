@@ -105,6 +105,7 @@ def extract_pdf(document_id: str, content: bytes) -> Extraction:
                 heading = section_for(line.text, registry.SECTIONS)
                 if heading and not line.value_words:
                     section, section_text, seen_figure, columns = heading, line.text, False, {}
+                    out.sections_found += 1
                     continue
 
                 if section is None:

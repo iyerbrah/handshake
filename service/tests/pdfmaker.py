@@ -56,3 +56,33 @@ HEADER = [
     *row(160, "Statement date", "15 October 2026"),
     *row(180, "Currency", "USD"),
 ]
+
+
+def line(top: float, text: str) -> list[tuple[float, float, str]]:
+    """One run of words, no value column: e.g. "Fund: Example Fund II, LP"."""
+    return [(58, top, text)]
+
+
+# A statement in a layout the rules do not know (rebuilt from a real-looking sample, invented
+# names): "Label: value" header lines, unknown section headings, "$" amounts with cents, no fee line.
+OTHER_LAYOUT = [
+    *line(50, "Capital Account Statement"),
+    *line(110, "Fund: Example Fund II, LP"),
+    *line(130, "Limited Partner: Example Holdings LLC"),
+    *line(150, "As of: September 30, 2026"),
+    *line(170, "Reporting period: July 1, 2026 to September 30, 2026"),
+    *line(190, "Currency: USD"),
+    *row(240, "Partner's figures since inception", "USD"),
+    *row(270, "Total commitment", "$1,000,000.00"),
+    *row(290, "Capital contributions to date", "$650,000.00"),
+    *row(310, "Unfunded commitment", "$350,000.00"),
+    *row(330, "Distributions to date", "$120,000.00"),
+    *row(350, "Ending balance (NAV)", "$720,000.00"),
+    *row(400, "Capital account activity for the quarter", "USD"),
+    *row(430, "Beginning balance (NAV)", "$645,000.00"),
+    *row(450, "Capital called and paid", "$50,000.00"),
+    *row(470, "Cash distributed", "($15,000.00)"),
+    *row(490, "Net investment gain after fees", "$40,000.00"),
+    *row(510, "Closing net asset value", "$720,000.00"),
+    *line(560, "All distributions are non-recallable. Parentheses indicate a deduction."),
+]

@@ -11,6 +11,7 @@ from app.extract_pdf import extract_pdf
 from app.extract_xlsx import extract_xlsx
 from app.ingest import ingest
 from app.records import NewDocument
+from tests.pdfmaker import OTHER_LAYOUT, make_pdf
 from tests.test_extract_xlsx import HEADER as XLSX_HEADER, workbook
 
 SAMPLES = Path(__file__).resolve().parents[2] / "samples"
@@ -247,6 +248,22 @@ def test_missing_figure_is_a_finding_and_its_check_cannot_run(conn):
         "Unfunded commitment was not found in this document."
     assert fact(d, "commitment", "point_in_time").confidence.level == "medium"
     assert "No check could be run" in reasons(fact(d, "commitment", "point_in_time"))
+
+
+def test_unrecognised_layout_says_so_instead_of_not_found(conn):
+    d = read.document_detail(conn, ingest(conn, "other.pdf", make_pdf([OTHER_LAYOUT]))[0])
+    assert d.facts == []
+    assert [(f.code, f.metric) for f in d.findings] == [
+        ("metric_not_found", m) for m in ("commitment", "contributions", "unfunded_commitment", "distributions", "nav")]
+    assert d.findings[0].message == (
+        "Commitment could not be read: this document's layout was not recognised, so no figures were "
+        "read from it. A person should check the document.")
+    assert not any("not found in this document" in f.message for f in d.findings)
+
+
+def test_samples_have_recognised_layouts(conn):
+    assert extract_pdf("d", PDF.read_bytes()).sections_found > 0
+    assert extract_xlsx("d", XLSX.read_bytes()).sections_found > 0
 
 
 def test_scale_conversion_is_an_info_flag_that_does_not_count_as_flagged(conn):

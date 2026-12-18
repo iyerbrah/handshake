@@ -15,15 +15,27 @@ from app.money import canonical, is_printed_number, parse_printed
         ("217.5", Decimal("217.5")),
         ("3,250", Decimal("3250")),
         ("0", Decimal("0")),
+        ("$1,000,000.00", Decimal("1000000")),
+        ("($15,000.00)", Decimal("-15000")),
+        ("$(15,000.00)", Decimal("-15000")),
+        ("-$15,000.00", Decimal("-15000")),
+        ("€217.50", Decimal("217.5")),
+        ("£5", Decimal("5")),
     ],
 )
 def test_parse_printed(printed, expected):
     assert parse_printed(printed) == expected
 
 
-@pytest.mark.parametrize("text", ["2.00%", "USD", "5,00,000", "1,2345", "", "(", "3,410,000 USD"])
+@pytest.mark.parametrize("text", ["2.00%", "USD", "5,00,000", "1,2345", "", "(", "3,410,000 USD",
+                                  "$$5", "$($5)", "5$", "$1,00,000", "($)", "US$5", "$", "$ 5", "¥5"])
 def test_parse_printed_rejects_non_numbers(text):
     assert not is_printed_number(text)
+
+
+def test_a_currency_symbol_does_not_change_the_canonical_amount():
+    assert canonical(parse_printed("$1,000,000.00")) == "1000000"
+    assert canonical(abs(parse_printed("($15,000.50)"))) == "15000.5"
 
 
 def test_a_bare_year_is_a_number():

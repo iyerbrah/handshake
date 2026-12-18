@@ -166,3 +166,20 @@ def test_no_statement_period_means_no_facts():
     pdf = make_pdf([header + [*row(220, "Summary of commitment"), *row(240, "Total capital commitment", "5,000,000")]])
     out = extract_pdf("d", pdf)
     assert out.as_of is None and out.facts == []
+
+
+def test_dollar_signs_and_cents_read_the_same_figures_and_never_set_the_unit():
+    plain = make_pdf([HEADER + [
+        *row(220, "Summary of commitment"),
+        *row(240, "Total capital commitment", "5,000,000"),
+        *row(260, "Distributions to date", "(800,000)"),
+    ]])
+    dollars = make_pdf([[c for c in HEADER if not c[2].startswith(("Currency", "USD"))] + [
+        *row(220, "Summary of commitment"),
+        *row(240, "Total capital commitment", "$5,000,000.00"),
+        *row(260, "Distributions to date", "($800,000.00)"),
+    ]])
+    a, b = extract_pdf("d", plain).facts, extract_pdf("d", dollars).facts
+    assert [f.amount for f in a] == [f.amount for f in b] == [Decimal("5000000"), Decimal("800000")]
+    assert [f.as_printed for f in b] == ["$5,000,000.00", "($800,000.00)"]
+    assert {f.unit for f in b} == {"XXX"}  # "$" alone could be USD, CAD or AUD: no unit is guessed

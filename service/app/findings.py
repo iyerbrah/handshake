@@ -47,6 +47,21 @@ def undated_figure(metric: str, name: str, where: str, citation: dict) -> dict:
     }
 
 
+def layout_not_recognised(metric: str, name: str) -> dict:
+    """No known section heading anywhere: the figure may well be printed, so don't say it isn't."""
+    return {
+        "code": "metric_not_found",
+        "metric": metric,
+        "severity": "warning",
+        "message": (
+            f"{name} could not be read: this document's layout was not recognised, so no figures "
+            "were read from it. A person should check the document."
+        ),
+        "citations": [],
+        "related_fact_ids": [],
+    }
+
+
 def not_found(metric: str, name: str) -> dict:
     return {
         "code": "metric_not_found",

@@ -72,10 +72,12 @@ Each of these is a choice the code makes on purpose. Each is one place to change
 - **Two figures conflict only when they are about the same thing:** the same partner and fund (ignoring case and punctuation), the same figure, the same basis, the same dates. Amounts must match exactly. There is no tolerance. *(`conflict_key` in `checks.py`.)*
 - **No currency conversion.** Figures in different currencies never count as agreeing. If the currency is missing, the code uses `XXX` (ISO 4217's code for "no currency") rather than guessing one.
 - **One partner per document.**
-- **Text-based files only.** A scanned PDF with no text layer gives no figures, and each expected figure is reported as not found. There is no OCR.
+- **Text-based files only.** A scanned PDF with no text layer gives no figures, and each expected figure is reported as unreadable because the layout was not recognised. There is no OCR.
 - **Extraction happens during the upload request.** That is fine for statements a few pages long.
 - **A reviewer can only accept or correct.** "Accept" means the extracted value is right; the latest decision counts. The reviewer is a name typed into the desk, because sign-in was out of scope.
 - **Unknown labels are flagged, not guessed.** A new administrator's wording shows up as "unrecognised label" with its location, until someone adds one line to the registry.
+- **An unknown layout is reported as one, not as missing figures.** If a document has no section heading the rules know, each expected figure is reported as "could not be read: this document's layout was not recognised", never as "not found". *(`ingest.py`; DECISIONS 40.)*
+- **Amounts may carry one leading `$`, `€` or `£`, and cents** (`$1,000,000.00`, `($15,000.00)`). The symbol never sets the currency, since `$` could be US, Canadian or Australian dollars. The currency comes only from a stated code. *(`money.py`.)*
 
 ## Not built
 
