@@ -1,6 +1,6 @@
 # Handshake
 
-A take-home for Upwright, built from the brief at <https://github.com/shrivatsas/handshake>.
+Document extraction service and review desk: every figure cites its source. Built from the brief at <https://github.com/shrivatsas/handshake>.
 
 A fund administrator's operations team receives partner capital account statements in many formats. This project pulls out the key figures (commitment, contributions, distributions, NAV), links every figure to the exact page or cell it came from, flags anything doubtful, and lets a person accept or correct each figure before anyone relies on it.
 
